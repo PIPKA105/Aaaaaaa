@@ -40,10 +40,24 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK build-tools (zipalign, apksigner)
-        uses: android-actions/setup-android@v3
+        # android-actions/setup-android@v3 shells out to `sdkmanager tools`,
+        # a legacy package Google removed from the repo -- that step always
+        # fails now. Install cmdline-tools + build-tools directly instead.
+        run: |
+          SDK_ROOT="$HOME/android-sdk"
+          mkdir -p "$SDK_ROOT/cmdline-tools"
+          curl -sL -o cmdline-tools.zip \
+            "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
+          unzip -q cmdline-tools.zip -d "$SDK_ROOT/cmdline-tools"
+          mv "$SDK_ROOT/cmdline-tools/cmdline-tools" "$SDK_ROOT/cmdline-tools/latest"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$SDK_ROOT/build-tools/${{ env.BUILD_TOOLS_VERSION }}" >> "$GITHUB_PATH"
 
       - name: Install build-tools ${{ env.BUILD_TOOLS_VERSION }}
-        run: sdkmanager --install "build-tools;${{ env.BUILD_TOOLS_VERSION }}"
+        run: |
+          yes | sdkmanager --sdk_root="$ANDROID_SDK_ROOT" --licenses > /dev/null
+          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" "build-tools;${{ env.BUILD_TOOLS_VERSION }}"
 
       - name: Download apktool
         run: |
